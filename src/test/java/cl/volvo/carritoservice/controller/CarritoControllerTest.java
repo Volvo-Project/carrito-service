@@ -33,6 +33,7 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -115,6 +116,25 @@ class CarritoControllerTest {
                 .andExpect(status().isOk());
 
         verify(carritoService).obtenerCarrito(42L);
+    }
+
+    @Test
+    @DisplayName("CORS: EL FRONT EN localhost:5173 PUEDE LLAMAR A LA API")
+    void cors_frontPermitido() throws Exception {
+        mockMvc.perform(options("/api/v1/carritos")
+                        .header("Origin", "http://localhost:5173")
+                        .header("Access-Control-Request-Method", "GET"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:5173"));
+    }
+
+    @Test
+    @DisplayName("CORS: UN SITIO DESCONOCIDO ES RECHAZADO (403)")
+    void cors_sitioDesconocido() throws Exception {
+        mockMvc.perform(options("/api/v1/carritos")
+                        .header("Origin", "http://sitio-malicioso.com")
+                        .header("Access-Control-Request-Method", "GET"))
+                .andExpect(status().isForbidden());
     }
 
     // ===================== ENDPOINTS =====================
