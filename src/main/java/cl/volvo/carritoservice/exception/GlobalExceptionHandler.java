@@ -64,6 +64,12 @@ public class GlobalExceptionHandler {
         log.warn(ex.getMessage());
         return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("ERROR", ex.getMessage()));
     }
+    @ExceptionHandler(CarritoVacioException.class)
+    public ResponseEntity<Map<String, String>> handleCarritoVacio(CarritoVacioException ex) {
+        log.warn(ex.getMessage());
+        return ResponseEntity.badRequest().body(Map.of("ERROR", ex.getMessage()));
+    }
+
     @ExceptionHandler(ServicioNoDisponibleException.class)
     public ResponseEntity<Map<String, String>>
     handleServicioNoDisponible(ServicioNoDisponibleException ex){
