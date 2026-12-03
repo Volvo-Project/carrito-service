@@ -4,6 +4,9 @@ import cl.volvo.carritoservice.config.SecurityConfig;
 import cl.volvo.carritoservice.dto.ActualizarCantidadRequestDTO;
 import cl.volvo.carritoservice.dto.AgregarItemRequestDTO;
 import cl.volvo.carritoservice.dto.CarritoResponseDTO;
+import cl.volvo.carritoservice.dto.DetalleOrdenResponseDTO;
+import cl.volvo.carritoservice.dto.OrdenResponseDTO;
+import cl.volvo.carritoservice.dto.UsuarioTokenDTO;
 import cl.volvo.carritoservice.dto.ItemCarritoResponseDTO;
 import cl.volvo.carritoservice.exception.CarritoVacioException;
 import cl.volvo.carritoservice.exception.RecursoNoEncontradoException;
@@ -75,6 +78,7 @@ class CarritoControllerTest {
                 .subject("usuario" + id + "@volvo.cl")
                 .claim("id", id)
                 .claim("rol", rol)
+                .claim("nombre", "Ana")
                 .signWith(Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8)))
                 .compact();
     }
@@ -265,21 +269,25 @@ class CarritoControllerTest {
     }
 
     @Test
-    @DisplayName("POST CONFIRMAR: REENVÍA EL TOKEN AL SERVICE (200)")
+    @DisplayName("POST CONFIRMAR: CREA LA ORDEN Y REENVÍA EL TOKEN AL SERVICE (201)")
     void confirmar() throws Exception {
-        when(carritoService.confirmar(7L, tokenCliente)).thenReturn(carritoConItem);
+        OrdenResponseDTO orden = new OrdenResponseDTO(10L, 7L, "usuario7@volvo.cl", "Ana", LocalDateTime.now(), 2, 2000,
+                List.of(new DetalleOrdenResponseDTO(5L, "God of War", 1000, 2, 2000)));
+        when(carritoService.confirmar(eq(7L), eq(tokenCliente), any())).thenReturn(orden);
 
         mockMvc.perform(post("/api/v1/carritos/confirmar").header("Authorization", tokenCliente))
-                .andExpect(status().isOk())
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(10))
                 .andExpect(jsonPath("$.total").value(2000));
 
-        verify(carritoService).confirmar(7L, tokenCliente);
+        // El correo y el nombre del token llegan al service para guardarlos en la orden
+        verify(carritoService).confirmar(7L, tokenCliente, new UsuarioTokenDTO("usuario7@volvo.cl", "Ana"));
     }
 
     @Test
     @DisplayName("POST CONFIRMAR: CARRITO VACÍO RESPONDE 400")
     void confirmar_vacio() throws Exception {
-        when(carritoService.confirmar(eq(7L), any())).thenThrow(new CarritoVacioException());
+        when(carritoService.confirmar(eq(7L), any(), any())).thenThrow(new CarritoVacioException());
 
         mockMvc.perform(post("/api/v1/carritos/confirmar").header("Authorization", tokenCliente))
                 .andExpect(status().isBadRequest());

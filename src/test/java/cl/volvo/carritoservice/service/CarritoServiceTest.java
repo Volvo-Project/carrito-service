@@ -4,6 +4,8 @@ import cl.volvo.carritoservice.client.ProductoClient;
 import cl.volvo.carritoservice.dto.ActualizarCantidadRequestDTO;
 import cl.volvo.carritoservice.dto.AgregarItemRequestDTO;
 import cl.volvo.carritoservice.dto.CarritoResponseDTO;
+import cl.volvo.carritoservice.dto.OrdenResponseDTO;
+import cl.volvo.carritoservice.dto.UsuarioTokenDTO;
 import cl.volvo.carritoservice.dto.ProductoDTO;
 import cl.volvo.carritoservice.exception.CarritoVacioException;
 import cl.volvo.carritoservice.exception.RecursoNoEncontradoException;
@@ -22,6 +24,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -37,6 +40,9 @@ class CarritoServiceTest {
 
     @Mock
     private ProductoClient productoClient;
+
+    @Mock
+    private OrdenService ordenService;
 
     @InjectMocks
     private CarritoService carritoService;
@@ -235,17 +241,25 @@ class CarritoServiceTest {
     // ===================== CONFIRMAR =====================
 
     @Test
-    @DisplayName("CONFIRMAR: DESCUENTA STOCK CON EL TOKEN, DEVUELVE LA COMPRA Y VACÍA EL CARRITO")
+    @DisplayName("CONFIRMAR: DESCUENTA STOCK CON EL TOKEN, CREA LA ORDEN CON LOS ITEMS Y VACÍA EL CARRITO")
     void confirmar_ok() {
         ponerEnCarrito(5L, 2, 1000);
+        UsuarioTokenDTO ana = new UsuarioTokenDTO("ana@volvo.cl", "Ana");
+        OrdenResponseDTO ordenCreada = new OrdenResponseDTO(10L, 7L, "ana@volvo.cl", "Ana",
+                LocalDateTime.now(), 2, 2000, List.of());
         when(carritoRepo.findByUsuarioId(7L)).thenReturn(Optional.of(carrito));
         when(productoClient.obtenerProducto(5L)).thenReturn(godOfWar);
         saveDevuelveLoMismo();
+        // La orden se tiene que crear ANTES de vaciar: en ese momento el carrito aún tiene su item
+        when(ordenService.crearDesdeCarrito(same(carrito), eq(ana))).thenAnswer(inv -> {
+            assertEquals(1, carrito.getItems().size());
+            return ordenCreada;
+        });
 
-        CarritoResponseDTO compra = carritoService.confirmar(7L, "Bearer abc");
+        OrdenResponseDTO orden = carritoService.confirmar(7L, "Bearer abc", ana);
 
-        assertEquals(2000, compra.getTotal());
-        assertEquals(1, compra.getItems().size());
+        assertEquals(10L, orden.getId());
+        assertEquals(2000, orden.getTotal());
         assertTrue(carrito.getItems().isEmpty());
         verify(productoClient).descontarStock(5L, 2, "Bearer abc");
     }
@@ -255,8 +269,8 @@ class CarritoServiceTest {
     void confirmar_vacio() {
         when(carritoRepo.findByUsuarioId(7L)).thenReturn(Optional.of(carrito));
 
-        assertThrows(CarritoVacioException.class, () -> carritoService.confirmar(7L, "Bearer abc"));
-        verifyNoInteractions(productoClient);
+        assertThrows(CarritoVacioException.class, () -> carritoService.confirmar(7L, "Bearer abc", null));
+        verifyNoInteractions(productoClient, ordenService);
     }
 
     @Test
@@ -268,9 +282,10 @@ class CarritoServiceTest {
         when(productoClient.obtenerProducto(5L)).thenReturn(godOfWar);
         when(productoClient.obtenerProducto(6L)).thenReturn(new ProductoDTO(6L, "Halo", 500, 2));
 
-        assertThrows(StockInsuficienteException.class, () -> carritoService.confirmar(7L, "Bearer abc"));
+        assertThrows(StockInsuficienteException.class, () -> carritoService.confirmar(7L, "Bearer abc", null));
 
         verify(productoClient, never()).descontarStock(anyLong(), anyInt(), anyString());
+        verifyNoInteractions(ordenService);
         assertEquals(2, carrito.getItems().size());
     }
 }

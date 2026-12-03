@@ -1,5 +1,6 @@
 package cl.volvo.carritoservice.config;
 
+import cl.volvo.carritoservice.dto.UsuarioTokenDTO;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
@@ -55,6 +56,8 @@ public class JwtFilter extends OncePerRequestFilter {
                     // El "principal" es el id del usuario (Long): el controller lo recibe con @AuthenticationPrincipal
                     UsernamePasswordAuthenticationToken auth = new UsernamePasswordAuthenticationToken(
                             id.longValue(), null, List.of(new SimpleGrantedAuthority("ROLE_" + rol)));
+                    // Correo (subject) y nombre: se guardan en la orden al confirmar la compra
+                    auth.setDetails(new UsuarioTokenDTO(claims.getSubject(), claims.get("nombre", String.class)));
                     SecurityContextHolder.getContext().setAuthentication(auth);
                     log.debug("TOKEN VÁLIDO: USUARIO {} ({}) CON ROL {}", id, claims.getSubject(), rol);
                 } else {

@@ -5,7 +5,9 @@ import cl.volvo.carritoservice.dto.ActualizarCantidadRequestDTO;
 import cl.volvo.carritoservice.dto.AgregarItemRequestDTO;
 import cl.volvo.carritoservice.dto.CarritoResponseDTO;
 import cl.volvo.carritoservice.dto.ItemCarritoResponseDTO;
+import cl.volvo.carritoservice.dto.OrdenResponseDTO;
 import cl.volvo.carritoservice.dto.ProductoDTO;
+import cl.volvo.carritoservice.dto.UsuarioTokenDTO;
 import cl.volvo.carritoservice.exception.CarritoVacioException;
 import cl.volvo.carritoservice.exception.RecursoNoEncontradoException;
 import cl.volvo.carritoservice.exception.StockInsuficienteException;
@@ -28,6 +30,7 @@ public class CarritoService {
 
     private final CarritoRepository carritoRepo;
     private final ProductoClient productoClient;
+    private final OrdenService ordenService;
 
     // ===================== MÉTODOS PÚBLICOS (los usa el controller) =====================
 
@@ -112,13 +115,14 @@ public class CarritoService {
 
     /**
      * Confirma la compra: revalida stock de TODOS los items, descuenta el stock en
-     * producto-service y deja el carrito vacío. Devuelve el detalle de lo que se compró.
+     * producto-service, guarda la orden (boleta) y deja el carrito vacío. Devuelve la orden creada.
      *
      * @param authorization header "Bearer xxx" del usuario; producto-service lo exige
      *                      para descontar stock (rol ADMIN o CLIENTE).
+     * @param usuario       correo y nombre del JWT, se guardan en la orden para el vendedor.
      */
     @Transactional
-    public CarritoResponseDTO confirmar(Long usuarioId, String authorization) {
+    public OrdenResponseDTO confirmar(Long usuarioId, String authorization, UsuarioTokenDTO usuario) {
         Carrito carrito = buscarOCrear(usuarioId);
         if (carrito.getItems().isEmpty()) {
             throw new CarritoVacioException();
@@ -135,13 +139,14 @@ public class CarritoService {
             productoClient.descontarStock(item.getProductoId(), item.getCantidad(), authorization);
         }
 
-        // 3) Armo el "comprobante" ANTES de vaciar, y luego vacío el carrito
-        CarritoResponseDTO compra = toDto(carrito);
+        // 3) Guardo la orden (boleta) ANTES de vaciar, y luego vacío el carrito
+        OrdenResponseDTO orden = ordenService.crearDesdeCarrito(carrito, usuario);
         carrito.getItems().clear();
         guardar(carrito);
 
-        log.info("USUARIO {} CONFIRMÓ COMPRA: {} ITEMS, TOTAL {}", usuarioId, compra.getTotalItems(), compra.getTotal());
-        return compra;
+        log.info("USUARIO {} CONFIRMÓ COMPRA: ORDEN {}, {} ITEMS, TOTAL {}",
+                usuarioId, orden.getId(), orden.getTotalItems(), orden.getTotal());
+        return orden;
     }
 
     // ===================== MÉTODOS PRIVADOS (ayudantes) =====================

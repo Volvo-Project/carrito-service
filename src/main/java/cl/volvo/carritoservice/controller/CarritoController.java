@@ -3,13 +3,17 @@ package cl.volvo.carritoservice.controller;
 import cl.volvo.carritoservice.dto.ActualizarCantidadRequestDTO;
 import cl.volvo.carritoservice.dto.AgregarItemRequestDTO;
 import cl.volvo.carritoservice.dto.CarritoResponseDTO;
+import cl.volvo.carritoservice.dto.OrdenResponseDTO;
+import cl.volvo.carritoservice.dto.UsuarioTokenDTO;
 import cl.volvo.carritoservice.service.CarritoService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
@@ -65,10 +69,14 @@ public class CarritoController {
     }
 
     @PostMapping("/confirmar")
-    @Operation(summary = "Confirmar la compra: descuenta stock en producto-service y vacía el carrito")
-    public ResponseEntity<CarritoResponseDTO> confirmar(@AuthenticationPrincipal Long usuarioId,
-                                                        @RequestHeader("Authorization") String authorization) {
+    @Operation(summary = "Confirmar la compra: descuenta stock, crea la orden (boleta) y vacía el carrito")
+    public ResponseEntity<OrdenResponseDTO> confirmar(@AuthenticationPrincipal Long usuarioId,
+                                                      @RequestHeader("Authorization") String authorization,
+                                                      Authentication authentication) {
         log.info("POST /api/v1/carritos/confirmar - USUARIO {}", usuarioId);
-        return ResponseEntity.ok(carritoService.confirmar(usuarioId, authorization));
+        // El JwtFilter dejó el correo y el nombre del token en los "details"
+        UsuarioTokenDTO usuario = authentication.getDetails() instanceof UsuarioTokenDTO datos ? datos : null;
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(carritoService.confirmar(usuarioId, authorization, usuario));
     }
 }

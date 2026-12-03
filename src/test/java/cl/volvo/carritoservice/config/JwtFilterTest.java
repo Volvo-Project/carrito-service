@@ -1,5 +1,6 @@
 package cl.volvo.carritoservice.config;
 
+import cl.volvo.carritoservice.dto.UsuarioTokenDTO;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import org.junit.jupiter.api.AfterEach;
@@ -40,7 +41,7 @@ class JwtFilterTest {
     }
 
     private String firmar(String secreto, Long id, String rol, Date expira) {
-        var builder = Jwts.builder().subject("cliente@volvo.cl").claim("rol", rol);
+        var builder = Jwts.builder().subject("cliente@volvo.cl").claim("rol", rol).claim("nombre", "Ana");
         if (id != null) builder.claim("id", id);
         if (expira != null) builder.expiration(expira);
         return builder.signWith(Keys.hmacShaKeyFor(secreto.getBytes(StandardCharsets.UTF_8))).compact();
@@ -54,6 +55,7 @@ class JwtFilterTest {
         assertNotNull(auth);
         assertEquals(7L, auth.getPrincipal());
         assertEquals("ROLE_CLIENTE", auth.getAuthorities().iterator().next().getAuthority());
+        assertEquals(new UsuarioTokenDTO("cliente@volvo.cl", "Ana"), auth.getDetails());
     }
 
     @Test
